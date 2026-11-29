@@ -263,8 +263,20 @@ class Hijacker:
     def __process_frame(self, frame):
         if frame is None:
             return
-        ip_pk = ipv4.IPv4Packet.from_frame(frame)
-        tcp_seg = tcp.TCPSegment.from_packet(ip_pk) if ip_pk.protocol == 6 else None
+        # CHANGED: only parse IPv4 frames and skip unparseable ones. ARP and
+        # malformed frames now make the hardened parsers raise instead of
+        # returning a garbage packet (ARP frames have ether_type 0x0806).
+        if frame.ether_type != 0x0800:
+            return
+        try:
+            ip_pk = ipv4.IPv4Packet.from_frame(frame)
+            tcp_seg = tcp.TCPSegment.from_packet(ip_pk) \
+                if ip_pk.protocol == 6 else None
+        except (errors.IncompleteIPv4HeaderException,
+                errors.InvalidHeaderValueException,
+                errors.InvalidIPv4AddrException,
+                IndexError, ValueError):
+            return
         if not self.__must_forward(ip_pk):
             return
         if tcp_seg is not None and not self.__process_segment(ip_pk, tcp_seg):

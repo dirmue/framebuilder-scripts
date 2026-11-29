@@ -2,7 +2,20 @@
 
 import sys
 import os
-from framebuilder import eth as ether, ipv4, icmpv4, udp, tcp, tools, defs
+import struct
+from framebuilder import eth as ether, ipv4, icmpv4, udp, tcp, tools, defs, \
+                         errors
+
+# CHANGED: the hardened framebuilder parsers now raise on malformed or
+# truncated input (before, they returned garbage or could loop forever).
+# A sniffer sees arbitrary frames, so parse errors are caught per frame below
+# and the offending frame is skipped instead of crashing the whole sniffer.
+PARSE_ERRORS = (errors.IncompleteFrameHeaderException,
+                errors.IncompleteIPv4HeaderException,
+                errors.InvalidHeaderValueException,
+                errors.InvalidMACAddrException,
+                errors.InvalidIPv4AddrException,
+                IndexError, ValueError, struct.error)
 
 
 def frame_filter(frame, field_name, field_value):
@@ -95,18 +108,22 @@ if __name__ == '__main__':
     try:
         while True:
             data, addr = s.recvfrom(9022)
-            frame = ether.Frame.from_bytes(data)
 
             # only allow following packets
             # filter_cond = [True] --> Show all
             # filter_cond = [frame.ether_type == 0x0806] --> ARP only
             # filter_cond = [frame.ether_type == 0x0800] --> IPv4 only
             filter_cond = [True]
-            
+
             if not any(filter_cond):
                 continue
 
-            visualize(frame)
+            # CHANGED: skip frames that cannot be parsed instead of crashing
+            try:
+                frame = ether.Frame.from_bytes(data)
+                visualize(frame)
+            except PARSE_ERRORS:
+                continue
 
     except KeyboardInterrupt:
         print('\nBye!')
