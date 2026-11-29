@@ -1,8 +1,11 @@
 #!/usr/bin/env python3
 
+import sys
 from framebuilder import tools, eth, ipv4 as ip4, icmpv4 as icmp
 
-socket = tools.create_socket('wlp3s0')
+# CHANGED: interface as optional CLI argument (default keeps old behaviour)
+if_name = sys.argv[1] if len(sys.argv) > 1 else 'wlp3s0'
+socket = tools.create_socket(if_name)
 frame = eth.Frame()
 frame.src_addr = 'dc:41:a9:36:cf:f4'
 frame.dst_addr = '54:25:ea:a5:00:f9'

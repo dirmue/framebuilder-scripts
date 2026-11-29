@@ -4,7 +4,7 @@ import os
 import sys
 import time
 import socket
-from framebuilder import tools, eth, ipv4, icmpv4
+from framebuilder import tools, eth, ipv4, icmpv4, errors
 
 if len(sys.argv) < 2:
     print('Argument missing. Usage: ' + sys.argv[0] + \
@@ -67,8 +67,13 @@ try:
                 t_diff = (time.time_ns() - t_start) / 1e9
                 continue
             
-            r_echo_reply = icmpv4.ICMPv4Message.from_ipv4_packet(r_packet)
-            
+            # CHANGED: malformed ICMP messages now raise instead of
+            # returning None; treat such a packet as "no matching reply"
+            try:
+                r_echo_reply = icmpv4.ICMPv4Message.from_ipv4_packet(r_packet)
+            except (errors.InvalidHeaderValueException, IndexError, ValueError):
+                r_echo_reply = None
+
             # Check if ICMP message is an echo reply with our pid and
             # sequence number
             if isinstance(r_echo_reply, icmpv4.ICMPEchoReply) and \

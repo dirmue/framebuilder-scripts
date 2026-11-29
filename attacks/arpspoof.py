@@ -116,8 +116,18 @@ try:
         frame, frame_type = eth_handler.receive(promisc=True)
         
         # don't process frames that we have sent ourselves (frame_type 4)
-        if frame is not None and frame_type != 4:
-            ip_pk = ipv4.IPv4Packet.from_frame(frame)
+        # CHANGED: only parse IPv4 frames and skip unparseable ones. ARP
+        # frames (ether_type 0x0806) and malformed packets now make the
+        # hardened IPv4 parser raise instead of returning a garbage packet.
+        if frame is not None and frame_type != 4 and \
+                frame.ether_type == 0x0800:
+            try:
+                ip_pk = ipv4.IPv4Packet.from_frame(frame)
+            except (errors.IncompleteIPv4HeaderException,
+                    errors.InvalidHeaderValueException,
+                    errors.InvalidIPv4AddrException,
+                    IndexError, ValueError):
+                continue
             conditions  = [ip_pk.src_addr == left_ip,
                     ip_pk.dst_addr == left_ip,
                     ip_pk.src_addr == right_ip,
@@ -132,7 +142,12 @@ try:
                     eth_handler.send(ip_pk)
                 # capture and print TCP connection data
                 if ip_pk.protocol == 6:
-                    tcp_seg = tcp.TCPSegment.from_packet(ip_pk)
+                    # CHANGED: skip printing if the TCP segment is malformed
+                    try:
+                        tcp_seg = tcp.TCPSegment.from_packet(ip_pk)
+                    except (errors.InvalidHeaderValueException,
+                            IndexError, ValueError):
+                        continue
                     a_str = f'{ip_pk.src_addr}:{tcp_seg.src_port} -> {ip_pk.dst_addr}:{tcp_seg.dst_port}'
                     seqacklen = f'SEQ:{tcp_seg.seq_nr} ACK:{tcp_seg.ack_nr} LEN:{tcp_seg.length}'
                     flags = tcp_seg.get_flag_str()
