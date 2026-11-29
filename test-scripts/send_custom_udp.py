@@ -1,8 +1,11 @@
 #!/usr/bin/env python3
 
+import sys
 from framebuilder import tools, eth, ipv4, udp
 
-socket = tools.create_socket('wlp3s0')
+# CHANGED: interface as optional CLI argument (default keeps old behaviour)
+if_name = sys.argv[1] if len(sys.argv) > 1 else 'wlp3s0'
+socket = tools.create_socket(if_name)
 
 packet = ipv4.IPv4Packet()
 packet.src_addr = '10.0.0.1'

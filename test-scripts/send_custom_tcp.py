@@ -1,8 +1,11 @@
 #!/usr/bin/env python3
 
+import sys
 from framebuilder import tools, eth, ipv4, tcp
 
-socket = tools.create_socket('enp7s0f3u1u1')
+# CHANGED: interface as optional CLI argument (default keeps old behaviour)
+if_name = sys.argv[1] if len(sys.argv) > 1 else 'enp7s0f3u1u1'
+socket = tools.create_socket(if_name)
 
 packet = ipv4.IPv4Packet()
 packet.src_addr = '10.20.32.10'
